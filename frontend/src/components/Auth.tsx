@@ -53,6 +53,11 @@ export function Login() {
       <Button className="stretch panel-action" disabled={busy || auth.loading}>{busy ? <Spinner /> : null} Masuk</Button>
     </form>
     {auth.email && !auth.operator && <Button variant="outline" className="panel-action" onClick={() => { void supabase?.auth.signOut() }}>Keluar dari akun</Button>}
+    {browserMode && <div className="demo-entry">
+      <div className="demo-divider">or</div>
+      <Button asChild variant="outline" className="stretch"><Link to="/demo">Continue as Demo Operator</Link></Button>
+      <p className="muted">Explore Smart Study Space and try its seat detection features without creating an account.</p>
+    </div>}
     <p className="muted panel-action"><Link to="/">Kembali ke ketersediaan kursi</Link></p>
   </Panel></main>
 }

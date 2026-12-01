@@ -1,8 +1,9 @@
-import { Armchair, Building2, Clock3, Layers3, Map, Plug, Radio, VideoOff } from 'lucide-react'
+import { Armchair, Building2, Clock3, Layers3, Map, Plug, Radio, ScanLine, VideoOff } from 'lucide-react'
 import { Link, useOutletContext, useParams } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
 import { AvailabilityBadge, Metrics, OccupancyBar } from '../components/Occupancy'
 import { Button, Empty, ErrorBox, Panel, Skeleton } from '../components/ui'
+import { browserMode } from '../services/runtime'
 import type { useData } from '../hooks/useData'
 import type { Floor, Occupancy } from '../types'
 import { dateLabel, pct, timeLabel, units } from '../utils'
@@ -40,6 +41,10 @@ export function Student() {
           <div className="hero-readout-divider" />
           <div className="hero-overall"><span>Keterisian keseluruhan</span><strong>{pct(data?.summary?.occupancy)}</strong></div>
         </div>
+        {browserMode && <div className="hero-demo">
+          <Button asChild><Link to="/demo"><ScanLine size={17} /> Try Interactive Demo</Link></Button>
+          <p>Experience real-time seat occupancy detection powered by Computer Vision.</p>
+        </div>}
         {data && !data.summary && <span className="hero-data-state"><i /> Belum ada kamera aktif</span>}
       </div>
       <div className="hero-image"><img src="/foto-ruang-belajar.jpg" alt="Pengunjung belajar di meja panjang perpustakaan" fetchPriority="high" />

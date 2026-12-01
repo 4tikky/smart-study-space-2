@@ -1,11 +1,13 @@
 import { Download, Film, Info, ScanLine } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { FileDrop, InferenceFields, useMediaUrl } from '../components/Detection'
 import { Metrics } from '../components/Occupancy'
 import { Button, Empty, ErrorBox, Field, PageTitle, Panel, Spinner, useToast } from '../components/ui'
 import { useData } from '../hooks/useData'
-import { api, download, endpoint, upload } from '../services/api'
+import { api, localInferenceApi, download, endpoint, upload } from '../services/api'
+import { SampleGallery, type Sample } from '../components/SampleGallery'
+import { useSampleMedia } from '../hooks/useSampleMedia'
 import type { Job, VideoMetadata } from '../types'
 import { defaults, elapsed, stamp } from '../utils'
 import { browserMode } from '../services/runtime'
@@ -14,8 +16,9 @@ import { processingSize } from '../services/vision/core'
 
 const jobFinished = (job: Job) => job.status === 'completed' || job.status === 'error'
 
-export function VideoDetection() {
-  const [file, setFile] = useState<File | null>(null)
+export function VideoDetection({ demo = false }: { demo?: boolean }) {
+  const [input, setInput] = useState<{ file: File; sample: boolean } | null>(null)
+  const file = input?.file ?? null
   const [options, setOptions] = useState(defaults)
   const [sampling, setSampling] = useState(10)
   const [id, setId] = useState('')
@@ -26,10 +29,20 @@ export function VideoDetection() {
   const [previewMetadata, setPreviewMetadata] = useState<VideoMetadata | null>(null)
   const original = useMediaUrl(file)
   const toast = useToast()
-  const { data: job, error: jobError, refresh } = useData<Job>(id ? '/api/jobs/' + id : null, 900, jobFinished)
+  const localOnly = demo || Boolean(input?.sample)
+  const request = localOnly ? localInferenceApi : api
+  const activeJob = useRef<{ controller: AbortController; localOnly: boolean; id?: string }>(null)
+  const clearJob = useCallback(() => {
+    const current = activeJob.current
+    activeJob.current = null
+    current?.controller.abort()
+    if (browserMode && current?.id) disposeJob(current.id, current.localOnly)
+  }, [])
+  const sample = useSampleMedia()
+  const { data: job, error: jobError, refresh } = useData<Job>(id ? '/api/jobs/' + id : null, 900, jobFinished, request)
   const complete = job?.status === 'completed'
   const busy = uploading || Boolean(id && !jobError && (!job || ['queued', 'processing'].includes(job.status)))
-  const output = complete ? endpoint('/api/jobs/' + id + '/video') : ''
+  const output = complete ? endpoint('/api/jobs/' + id + '/video', localOnly) : ''
   const frame = complete ? job.frames.findLast(item => item.playback_seconds <= seconds + 0.01) || job.frames[0] : job?.latest
   const metadata = job?.metadata || previewMetadata
   const metadataError = metadata && (metadata.duration_seconds > 600 ? 'Durasi video maksimal 10 menit.' :
@@ -40,14 +53,17 @@ export function VideoDetection() {
     if (!complete) return
     toast('Pemrosesan video selesai.')
   }, [complete, id, toast])
-  useEffect(() => () => { if (browserMode && id) disposeJob(id) }, [id])
+  useEffect(() => clearJob, [clearJob])
 
-  function choose(next: File) {
+  function choose(next: File, isSample = false) {
     if (!/\.(mp4|avi|mov)$/i.test(next.name) || !next.size || next.size > 150 * 1024 * 1024) {
       setError('Pilih video MP4, AVI, atau MOV dengan ukuran hingga 150 MB.')
       return
     }
-    setFile(next); setId(''); setSeconds(0); setOriginalError(false); setPreviewMetadata(null); setError('')
+    clearJob()
+    if (!isSample) sample.reset()
+    setInput({ file: next, sample: isSample }); setId(''); setSeconds(0); setOriginalError(false); setPreviewMetadata(null); setError('')
+    return true
   }
 
   function readMetadata(video: HTMLVideoElement) {
@@ -58,24 +74,46 @@ export function VideoDetection() {
       resized: width !== processing_width || height !== processing_height })
   }
 
-  async function process() {
-    if (!file || metadataError) return
+  function reset() {
+    sample.reset()
+    clearJob()
+    setInput(null); setId(''); setSeconds(0); setOriginalError(false); setPreviewMetadata(null); setError(''); setUploading(false)
+  }
+
+  async function runSample(entry: Sample) {
+    const next = await sample.load(entry)
+    if (next && choose(next, true)) void process(next, true)
+  }
+
+  async function process(next: File, isSample: boolean) {
     setUploading(true); setId(''); setSeconds(0); setError('')
+    clearJob()
+    const operation = { controller: new AbortController(), localOnly: demo || isSample } as NonNullable<typeof activeJob.current>
+    activeJob.current = operation
+    const { signal } = operation.controller
     try {
-      const data = await api<{ id: string }>('/api/detect/video', upload(file, options, { sample_every: sampling }))
+      const data = await (operation.localOnly ? localInferenceApi : api)<{ id: string }>('/api/detect/video', {
+        ...upload(next, options, { sample_every: sampling }), signal: browserMode ? signal : undefined,
+      })
+      if (signal.aborted) { if (browserMode) disposeJob(data.id, operation.localOnly); return }
+      operation.id = data.id
       setId(data.id)
-    } catch (reason) { setError((reason as Error).message) }
-    finally { setUploading(false) }
+    } catch (reason) {
+      if (!signal.aborted) setError((reason as Error).message)
+    } finally {
+      if (!signal.aborted) setUploading(false)
+    }
   }
 
   const chart = job?.frames.map(row => ({ ...row, occupancy: row.occupancy == null ? null : row.occupancy * 100 })) ?? []
   return <>
     <PageTitle title="Deteksi Video" description="Analisis perubahan ketersediaan kursi dari frame video." />
-    {(error || metadataError || jobError || job?.error) && <ErrorBox message={error || metadataError || jobError || job?.error || ''} retry={jobError ? refresh : undefined} />}
+    {(error || sample.error || metadataError || jobError || job?.error) && <ErrorBox message={error || sample.error || metadataError || jobError || job?.error || ''} retry={jobError ? refresh : undefined} />}
     {job?.persistence_warning && <ErrorBox message={job.persistence_warning} />}
     {browserMode && <p className="muted">Video diproses di perangkat ini. Biarkan tab tetap terbuka sampai selesai. Codec bergantung pada dukungan browser.</p>}
     <div className="workspace-grid">
-      <Panel title="Video masukan"><FileDrop kind="video" file={file} choose={choose} disabled={busy} />
+      <Panel title="Video masukan"><FileDrop kind="video" file={file} choose={choose} disabled={busy || Boolean(sample.active)} />
+        {browserMode && (file || sample.active) && <Button type="button" variant="ghost" className="panel-action" onClick={reset}>Reset deteksi</Button>}
         <div className="video-resize-info" role="status">
           <p><Info size={18} aria-hidden="true" /><strong>Penyesuaian resolusi otomatis</strong></p>
           <p>Video beresolusi tinggi akan disesuaikan secara otomatis untuk mengoptimalkan proses deteksi tanpa mengubah rasio aspek video.</p>
@@ -92,11 +130,12 @@ export function VideoDetection() {
         <Field label="Interval sampling"><select value={sampling} onChange={e => setSampling(Number(e.target.value))} disabled={busy}>
           {[1, 5, 10, 15, 30, 60, 120].map(value => <option key={value} value={value}>Setiap {value} frame</option>)}
         </select></Field>
-        <Button type="button" className="panel-action stretch" onClick={process} disabled={!file || busy || Boolean(metadataError)}>{busy ? <Spinner /> : <ScanLine size={18} />}
+        <Button type="button" className="panel-action stretch" onClick={() => { if (input && !metadataError) void process(input.file, input.sample) }} disabled={!input || busy || Boolean(sample.active) || Boolean(metadataError)}>{busy ? <Spinner /> : <ScanLine size={18} />}
           {busy ? 'Memproses…' : 'Proses video'}</Button>
       </Panel>
     </div>
-    {busy && <Panel title={uploading ? (browserMode ? 'Membaca metadata video' : 'Mengunggah video') : job?.status === 'queued' ? 'Menyiapkan model' : 'Menganalisis frame'}>
+    {browserMode && <SampleGallery type="video" active={sample.active} disabled={busy} onRun={runSample} />}
+    {busy && <Panel title={uploading ? (browserMode ? 'Membaca metadata video' : 'Mengunggah video') : job?.processed_frames ? 'Menganalisis frame' : 'Menyiapkan model'}>
       <progress value={job?.progress || 0} max={100} aria-label="Progres pemrosesan video" /><p className="muted">{job?.progress || 0}% · {job?.processed_frames || 0} frame dianalisis</p>
     </Panel>}
     <Panel title="Pratinjau dan hasil" action={complete && <Button variant="outline" onClick={async () => {

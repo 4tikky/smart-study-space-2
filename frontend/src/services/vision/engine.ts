@@ -52,7 +52,7 @@ export function annotateCanvas(canvas: HTMLCanvasElement, rows: Detection[]) {
     const color = row.kelas === 'EmptyChair' ? '#22c55e' : '#ef4444'
     context.strokeStyle = context.fillStyle = color
     context.strokeRect(row.x1, row.y1, row.x2 - row.x1, row.y2 - row.y1)
-    const text = `${row.status}${row.track_id ? ' #' + row.track_id : ''} ${Math.round(row.confidence * 100)}%`
+    const text = `${row.kelas}${row.track_id ? ' #' + row.track_id : ''} ${Math.round(row.confidence * 100)}%`
     const width = context.measureText(text).width + 10, height = font + 8
     const left = Math.max(0, Math.min(row.x1, canvas.width - width)), top = Math.max(0, row.y1 - height)
     context.fillRect(left, top, width, height); context.fillStyle = '#0f172a'

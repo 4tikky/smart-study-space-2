@@ -67,6 +67,67 @@ Buka URL Vite yang ditampilkan. Versi browser adalah default; `VITE_RUNTIME=brow
 
 Untuk versi FastAPI/SQLite lama, jalankan `run-dev.bat`. Launcher memilih `VITE_RUNTIME=legacy` khusus proses frontend tersebut dan mempertahankan proxy API/WebSocket. Jangan memakai mode legacy pada deployment statis.
 
+## Demo interaktif publik
+
+### Cara kerja dan izin
+
+Rute `/demo`, `/demo/image`, `/demo/video`, dan `/demo/live` adalah ruang kerja tamu. Membuka atau me-refresh rute tersebut menginisialisasi tampilan demo tanpa membuat akun atau sesi Supabase. Berkas masukan, hasil, dan antrean video disimpan di memori tab. Refresh mengosongkan hasil. Meninggalkan halaman deteksi membuang hasil, membatalkan pemrosesan video, dan menghentikan track webcam yang aktif. Pengunjung dapat menyimpan ekspor secara eksplisit ke perangkat.
+
+Demo memakai model dan pengaturan inferensi browser yang sama dengan operator. **Try Sample** membuka katalog contoh di halaman deteksi gambar dan video. **Run Detection** memuat berkas yang dipilih dan langsung menjalankan YOLO26s di perangkat. Hasil sampel tetap lokal, termasuk saat galeri dipakai dari ruang kerja operator. Webcam meminta izin saat pengunjung memilih **Mulai pemantauan**.
+
+Gambar, video, dan webcam demo tidak menerbitkan riwayat, laporan ketersediaan, atau pratinjau ke ruang kerja operator. Demo tidak membaca sumber kamera privat atau konfigurasi produksi. Dasbor mahasiswa tetap membaca data agregat publik melalui `public_snapshot`. Rute operator tetap memerlukan sesi Supabase yang lolos pemeriksaan `is_operator`, dan Supabase menegakkan izin penulisan serta pembacaan privat melalui RLS dan pemeriksaan RPC.
+
+### Supabase dan Vercel
+
+1. Untuk proyek baru, jalankan migrasi `202611250001_browser_architecture.sql` lebih dulu. Untuk proyek yang sudah memakai skema browser, lanjut ke langkah berikutnya.
+2. Terapkan `supabase/migrations/202612010001_public_demo_privileges.sql` melalui **SQL Editor** atau `supabase db push`. Migrasi mencabut izin baca privat dan penulisan untuk role `anon`, termasuk izin tabel yang dapat melewati RLS serta RPC khusus operator. Hak baca agregat publik tetap tersedia.
+3. Pertahankan pengaturan Auth operator yang sudah ada. Demo tidak memerlukan Anonymous Sign-ins, akun demo bersama, atau variabel lingkungan tambahan. Untuk login operator dan data publik, `VITE_SUPABASE_URL` dan `VITE_SUPABASE_PUBLISHABLE_KEY` tetap dibutuhkan.
+4. Deploy frontend dengan [pengaturan Vercel di bawah](#deployment-vercel-langkah-demi-langkah). Setelah deploy, buka langsung `/demo/video` lewat HTTPS. Jalankan satu sampel dari galeri. Cek juga `/operator/settings` dari sesi browser tanpa login serta akses kamera pada `/demo/live`.
+
+### Menambahkan contoh media perpustakaan
+
+Katalog menyertakan empat foto dan satu video asli dari Perpustakaan Universitas Diponegoro. Media yang disajikan memakai versi terkompresi. Area wajah dan layar yang terlihat disamarkan pada materi galeri, dan audio serta metadata sumber dihapus. Untuk penambahan berikutnya, pilih sudut tanpa orang yang bisa dikenali atau samarkan wajah dan informasi pribadi seperti isi layar. Pastikan izin publikasi mencakup gambar, video, serta thumbnail.
+
+Simpan foto JPG, PNG, atau WebP ke `frontend/public/samples/images/`, video MP4 H.264 ke `frontend/public/samples/videos/`, dan thumbnail JPG, PNG, atau WebP ke `frontend/public/samples/thumbnails/`. Gunakan nama file dengan huruf, angka, tanda hubung, atau garis bawah. Buat thumbnail dari foto atau frame yang sudah disetujui. Gunakan kompresi foto yang mempertahankan detail kursi. Untuk video, gunakan MP4 H.264 dengan piksel `yuv420p` dan `faststart`. Bandingkan hasil deteksi dengan media asli sebelum memilih tingkat kompresi. Hapus audio jika klip tidak membutuhkannya.
+
+Tambahkan satu objek untuk setiap media yang disetujui ke array `frontend/public/samples/manifest.json`. Ganti nama file, judul, serta deskripsi contoh berikut dengan yang sesuai dengan media sebenarnya.
+
+```json
+[
+  {
+    "type": "image",
+    "path": "/samples/images/ruang-belajar.jpg",
+    "thumbnail": "/samples/thumbnails/ruang-belajar.jpg",
+    "title": "Ruang belajar dengan kursi tersedia",
+    "description": "Foto area belajar Perpustakaan Universitas Diponegoro."
+  },
+  {
+    "type": "video",
+    "path": "/samples/videos/pemantauan-ruang.mp4",
+    "thumbnail": "/samples/thumbnails/pemantauan-ruang.jpg",
+    "title": "Pemantauan ruang belajar",
+    "description": "Klip pendek dari area belajar perpustakaan."
+  }
+]
+```
+
+Sertakan manifest dan media dalam perubahan Git yang sama. Jalankan build dan tes produksi, lalu cek kartu, thumbnail, inferensi, dan pemutaran dari versi Vercel. Vite menyertakan file statis tersebut dalam output build. Galeri mengambil file dari domain aplikasi.
+
+### Pengujian lokal
+
+Jalankan mode browser dengan `npm --prefix frontend run dev` dan buka `/demo`. Demo dapat berjalan tanpa proyek Supabase untuk pengembangan lokal. Gunakan browser yang mendukung WebAssembly dan WebCodecs MP4 agar gambar dan video bisa diproses. Kamera memerlukan HTTPS atau localhost.
+
+Untuk Playwright, buat fixture kamera dengan `python tools/browser_fixtures.py`, lalu siapkan kanal Chromium yang didukung oleh Playwright. Contoh perintah dari root proyek:
+
+```bash
+PLAYWRIGHT_CHANNEL=chromium npm --prefix frontend test -- demo.spec.ts
+npm --prefix frontend run test:database
+npm --prefix frontend run build
+PLAYWRIGHT_CHANNEL=chromium npm --prefix frontend run test:production
+```
+
+Tes alur web operator memakai respons Auth simulasi dan verifikasi kebijakan dilakukan dengan PostgreSQL lokal melalui PGlite. Uji login dan logout dengan akun operator terverifikasi pada proyek Supabase tujuan setelah deployment.
+
 ## Deployment Vercel langkah demi langkah
 
 1. Pastikan perubahan lokal telah direview dan didorong ke repository Anda, termasuk `frontend/public/models/yolo26s.onnx`, `manifest.json`, dan lockfile npm. Model sekitar 38 MB, di bawah batas berkas GitHub biasa; ekspor Python tidak dijalankan oleh Vercel.

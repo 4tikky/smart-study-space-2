@@ -6,6 +6,14 @@ Pemantauan ketersediaan kursi untuk Perpustakaan Universitas Diponegoro. Tampila
 
 React, TypeScript, Vite, Tailwind CSS, komponen shadcn/ui berbasis Radix, Lucide, Recharts, dan Framer Motion digunakan pada frontend. Backend FastAPI menggunakan Python 3.12, Ultralytics YOLO, OpenCV, Pillow, WebSocket, dan SQLite.
 
+## Demo interaktif publik
+
+Pada versi browser, pilih **Try Interactive Demo** di beranda atau **Continue as Demo Operator** di halaman masuk. Coba deteksi gambar, video, dan webcam dengan model YOLO26s yang sama. **Try Sample** menjalankan deteksi dari katalog foto dan video asli perpustakaan. Unggahan dari perangkat tetap tersedia.
+
+Inferensi, media, dan hasil demo tetap berada di tab yang digunakan. Unduh hasil yang ingin disimpan sebelum meninggalkan halaman deteksi. **Exit Demo** mengembalikan pengunjung ke beranda dan menghentikan webcam. Riwayat produksi, penayangan kamera perpustakaan, serta pengaturan memerlukan akun operator terverifikasi.
+
+Lihat [panduan konfigurasi, pengujian, dan deployment demo](docs/DEPLOYMENT.md#demo-interaktif-publik).
+
 ## Jalankan di Windows
 
 1. Instal **Python 3.12** dengan Python Launcher (`py`) dan **Node.js 22 LTS atau lebih baru** dengan npm.

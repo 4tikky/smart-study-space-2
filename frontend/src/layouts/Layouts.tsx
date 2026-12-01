@@ -49,21 +49,23 @@ export function StudentLayout() {
   </>
 }
 
-export function OperatorLayout() {
+export function OperatorLayout({ demo = false }: { demo?: boolean }) {
   const auth = useAuth()
   const [collapsed, setCollapsed] = useState(false)
   const [mobile, setMobile] = useState(false)
   const { pathname } = useLocation()
-  const current = operatorLinks.find(link => link.to === pathname)
+  const home = demo ? '/demo' : '/operator'
+  const links = demo ? operatorLinks.slice(0, 4).map(link => ({ ...link, to: link.to.replace('/operator', home) })) : operatorLinks
+  const current = links.find(link => link.to === pathname)
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
   return <div className={'operator-layout' + (collapsed ? ' sidebar-collapsed' : '')}>
     <a className="skip-link" href="#main">Langsung ke konten</a>
     {mobile && <button className="sidebar-backdrop" onClick={() => setMobile(false)} aria-label="Tutup navigasi" />}
     <aside className={'operator-sidebar' + (mobile ? ' mobile-open' : '')}>
-      <Link className="logo-link" to="/operator" onClick={() => setMobile(false)}><Logo /></Link>
+      <Link className="logo-link" to={home} onClick={() => setMobile(false)}><Logo /></Link>
       <div className="sidebar-label">Ruang kerja</div>
-      <nav aria-label="Navigasi operator">{operatorLinks.map(({ to, name, icon: Icon }) =>
-        <NavLink key={to} to={to} end={to === '/operator'} title={name} aria-label={name} onClick={() => setMobile(false)}>
+      <nav aria-label={demo ? "Navigasi demo" : "Navigasi operator"}>{links.map(({ to, name, icon: Icon }) =>
+        <NavLink key={to} to={to} end={to === home} title={name} aria-label={name} onClick={() => setMobile(false)}>
           <Icon size={19} /><span>{name}</span></NavLink>)}</nav>
       <div className="sidebar-end"><Button variant="ghost" className="sidebar-toggle" onClick={() => setCollapsed(!collapsed)}
         aria-label={collapsed ? 'Perluas sidebar' : 'Ciutkan sidebar'}>{collapsed ? <ChevronRight size={19} /> : <ChevronLeft size={19} />}<span>Ciutkan sidebar</span></Button></div>
@@ -71,11 +73,17 @@ export function OperatorLayout() {
     <div className="operator-body">
       <header className="operator-top">
         <div><Button variant="ghost" size="icon" className="operator-menu" onClick={() => setMobile(!mobile)} aria-label="Buka navigasi" aria-expanded={mobile}><Menu size={22} /></Button>
-          <span className="breadcrumb"><Activity size={16} /> Operator <ChevronRight size={14} /> <strong>{current?.name}</strong></span></div>
-        <div>{browserMode ? <><span className="demo-tag" title={auth.email}>Operator terverifikasi</span><Button variant="ghost" size="small" onClick={() => { void supabase?.auth.signOut() }}>Keluar</Button></> : <span className="demo-tag" title="Mode demo lokal tanpa autentikasi">Mode demo</span>}
-          <Button asChild variant="outline" className="role-button"><Link to="/"><SwitchCamera size={17} /><span>Mode mahasiswa</span><ChevronDown size={14} /></Link></Button></div>
+          <span className="breadcrumb"><Activity size={16} /> {demo ? 'Demo' : 'Operator'} {current && <><ChevronRight size={14} /> <strong>{current.name}</strong></>}</span></div>
+        <div>{demo ? <><span className="demo-tag">Demo Mode</span>
+          <Button asChild variant="outline" size="small"><Link to="/" replace>Exit Demo</Link></Button></> : <>{browserMode ? <><span className="demo-tag" title={auth.email}>Operator terverifikasi</span><Button variant="ghost" size="small" onClick={() => { void supabase?.auth.signOut() }}>Keluar</Button></> : <span className="demo-tag" title="Mode demo lokal tanpa autentikasi">Mode demo</span>}
+          <Button asChild variant="outline" className="role-button"><Link to="/"><SwitchCamera size={17} /><span>Mode mahasiswa</span><ChevronDown size={14} /></Link></Button></>}</div>
       </header>
-      <main id="main" className="operator-main"><Outlet /></main>
+      <main id="main" className="operator-main">
+        {demo && <p className="demo-banner"><ShieldCheck size={18} aria-hidden="true" />
+          You are exploring Smart Study Space in demo mode. Detection results are isolated from the live monitoring system.
+        </p>}
+        <Outlet />
+      </main>
     </div>
   </div>
 }

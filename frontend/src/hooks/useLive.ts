@@ -6,20 +6,22 @@ import { startCamera } from '../services/vision/camera'
 import { warmup } from '../services/vision/engine'
 import { useLegacyLive } from './useLegacyLive'
 
-function useBrowserLive() {
+function useBrowserLive(demo = false) {
   const [status, setStatus] = useState<'idle' | 'connecting' | 'live' | 'error'>('idle')
   const [frame, setFrame] = useState<LiveFrame | null>(null), [preview, setPreview] = useState(''), [error, setError] = useState('')
-  const running = useRef<{ stop?: () => void; camera?: Camera; id: string } | null>(null)
+  const running = useRef<{ stop?: () => void; camera?: Camera; id: string; controller: AbortController } | null>(null)
   const close = useCallback(() => {
     const current = running.current; running.current = null
-    current?.stop?.(); setLocalPreview(null)
+    current?.controller.abort(); current?.stop?.()
+    if (!demo) setLocalPreview(null)
     if (current?.camera) void cameraRpc('release_camera', current.camera.id, current.id).catch(() => {})
-  }, [])
+  }, [demo])
   useEffect(() => close, [close])
   const stop = () => { close(); setFrame(null); setPreview(''); setStatus('idle'); setError('') }
-  async function start(camera: Camera | undefined, deviceId: string, options: InferenceOptions, interval: number) {
+  async function start(selectedCamera: Camera | undefined, deviceId: string, options: InferenceOptions, interval: number) {
     close(); setStatus('connecting'); setError(''); setFrame(null); setPreview('')
-    const current = { camera, id: crypto.randomUUID() } as NonNullable<typeof running.current>
+    const camera = demo ? undefined : selectedCamera
+    const current = { camera, id: crypto.randomUUID(), controller: new AbortController() } as NonNullable<typeof running.current>
     running.current = current
     let lastSync = 0, lastHistory = 0
     const fail = (message: string) => {
@@ -35,6 +37,7 @@ function useBrowserLive() {
       const stopSource = await startCamera(deviceId, url, options, interval, async (frame, preview) => {
         if (running.current !== current) return
         setFrame(frame); setPreview(preview); setStatus('live')
+        if (demo) return
         setLocalPreview({ image: preview, name: camera?.name || 'Webcam lokal', timestamp: frame.timestamp })
         // Local inference retains the chosen cadence; only aggregates cross the network.
         if (camera && (!lastSync || performance.now() - lastSync >= 15000)) {
@@ -43,7 +46,7 @@ function useBrowserLive() {
         } else if (!camera && (!lastHistory || performance.now() - lastHistory >= 60000)) {
           await recordDetection(current.id, 'live', frame.smoothed, frame.elapsed_ms); lastHistory = performance.now()
         }
-      }, fail)
+      }, fail, current.controller.signal)
       if (running.current !== current) stopSource()
       else current.stop = stopSource
     } catch (reason) {

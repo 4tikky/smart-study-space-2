@@ -3,7 +3,12 @@ import { browserMode } from './runtime'
 import { localVideoUrl } from './local-jobs'
 
 const base = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
-export const endpoint = (path: string) => browserMode ? localVideoUrl(path) || path : base + path
+export const endpoint = (path: string, localOnly = false) => browserMode ? localVideoUrl(path, localOnly) || (localOnly ? '' : path) : base + path
+
+export async function localInferenceApi<T>(path: string, options?: RequestInit): Promise<T> {
+  if (!browserMode) throw new Error('Inferensi lokal tersedia dalam mode browser.')
+  return await (await import('./cloud-api')).localDetectionApi(path, options, true) as T
+}
 
 export function liveUrl() {
   const url = new URL(endpoint('/ws/live-detection'), location.origin)

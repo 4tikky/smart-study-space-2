@@ -398,3 +398,22 @@ progress { display: block; width: 100%; height: 10px; accent-color: var(--brand)
   .student-context { flex-wrap: wrap; padding-block: 10px; }
   .student-context > span:last-child { flex-basis: 100%; }
 }
+
+.hero-demo { margin-top: 20px; }
+.hero .hero-demo p { margin: 8px 0 0; font-size: 13px; }
+.demo-entry { display: grid; gap: 10px; text-align: center; margin-top: 16px; }
+.demo-entry p { margin: 0; }
+.demo-divider { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; }
+.demo-divider::before, .demo-divider::after { content: ''; height: 1px; flex: 1; background: var(--border); }
+.demo-banner { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 18px; padding: 12px 14px; border: 1px solid #cde6da; border-radius: 10px; color: #235447; background: #eff8f3; font-size: 13px; }
+.demo-banner svg { flex-shrink: 0; }
+.demo-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 16px; }
+
+.sample-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 14px; }
+.sample-card { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.sample-card > img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: #eff5f1; }
+.sample-card-body { flex: 1; display: flex; flex-direction: column; align-items: flex-start; padding: 12px; }
+.sample-card-body h3 { margin: 8px 0 4px; font-size: 15px; }
+.sample-card-body p { margin: 0 0 12px; }
+.sample-card-body .button { margin-top: auto; }
+.sample-status { display: flex; align-items: center; gap: 8px; }

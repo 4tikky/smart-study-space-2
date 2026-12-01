@@ -3,15 +3,15 @@ import { api } from '../services/api'
 import { browserMode } from '../services/runtime'
 import { subscribeDataChanged } from '../services/supabase'
 
-export function useData<T>(path: string | null, interval = 0, stopPolling?: (data: T) => boolean) {
+export function useData<T>(path: string | null, interval = 0, stopPolling?: (data: T) => boolean, request = api) {
   const [revision, setRevision] = useState(0)
   const [state, setState] = useState<{ path: string | null; data: T | null; error: string | null; loading: boolean }>({
     path: null, data: null, error: null, loading: true,
   })
   const refresh = useCallback(() => setRevision(old => old + 1), [])
   useEffect(() => {
-    if (browserMode && path && /^\/api\/(occupancy|floors|operator\/monitoring|configuration|cameras|settings|history|analytics)/.test(path)) return subscribeDataChanged(refresh)
-  }, [path, refresh])
+    if (request === api && browserMode && path && /^\/api\/(occupancy|floors|operator\/monitoring|configuration|cameras|settings|history|analytics)/.test(path)) return subscribeDataChanged(refresh)
+  }, [path, refresh, request])
   useEffect(() => {
     if (!path) return
     let timer = 0
@@ -20,7 +20,7 @@ export function useData<T>(path: string | null, interval = 0, stopPolling?: (dat
     async function load() {
       let terminal = false
       try {
-        const data = await api<T>(path!, { signal: controller.signal })
+        const data = await request<T>(path!, { signal: controller.signal })
         terminal = stopPolling?.(data) ?? false
         if (!controller.signal.aborted) {
           clearTimeout(expiry)
@@ -44,6 +44,6 @@ export function useData<T>(path: string | null, interval = 0, stopPolling?: (dat
     }
     void load()
     return () => { controller.abort(); clearTimeout(timer); clearTimeout(expiry) }
-  }, [path, interval, revision, stopPolling, refresh])
+  }, [path, interval, revision, stopPolling, refresh, request])
   return state.path === path ? { ...state, refresh } : { data: null, error: null, loading: !!path, refresh }
 }

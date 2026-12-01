@@ -1,0 +1,37 @@
+[
+  {
+    "type": "image",
+    "path": "/samples/images/sample-01.jpg",
+    "thumbnail": "/samples/thumbnails/meja-panjang-ramai.webp",
+    "title": "Meja panjang saat ramai",
+    "description": "Deretan kursi di meja panjang saat banyak pengunjung sedang belajar."
+  },
+  {
+    "type": "image",
+    "path": "/samples/images/sample-02.jpg",
+    "thumbnail": "/samples/thumbnails/meja-sisi-jendela.webp",
+    "title": "Meja sisi jendela terisi sebagian",
+    "description": "Tampak belakang kursi kosong dan terisi di satu meja belajar."
+  },
+  {
+    "type": "image",
+    "path": "/samples/images/sample-03.jpg",
+    "thumbnail": "/samples/thumbnails/deretan-kursi-kosong.webp",
+    "title": "Deretan kursi dengan banyak tempat kosong",
+    "description": "Sudut memanjang dengan banyak kursi kosong di bagian depan."
+  },
+  {
+    "type": "image",
+    "path": "/samples/images/sample-04.jpg",
+    "thumbnail": "/samples/thumbnails/meja-diskusi-kosong.webp",
+    "title": "Meja diskusi kosong",
+    "description": "Kursi kosong mengelilingi meja kelompok di dekat rak buku."
+  },
+  {
+    "type": "video",
+    "path": "/samples/videos/sample-01.mp4",
+    "thumbnail": "/samples/thumbnails/aktivitas-meja-baca.webp",
+    "title": "Aktivitas di meja baca",
+    "description": "Rekaman dari sudut tetap yang memperlihatkan perubahan keterisian kursi saat pengunjung datang dan pergi."
+  }
+]
